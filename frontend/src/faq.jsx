@@ -29,12 +29,8 @@ const FAQS = [
     a: "Answer a few questions about your device's condition, get an instant quote, and if you accept it, we inspect the device once we receive it to confirm the price. If anything doesn't match what you described, we'll tell you before finalizing anything — never a surprise deduction after the fact.",
   },
   {
-    q: "Is the refurbished stock actually tested?",
-    a: "Every device is graded (A, B, or C) based on a real inspection before it's listed, and comes with a 1-year warranty. Repairs are covered for 90 days, and parts and accessories for 6 months.",
-  },
-  {
-    q: "What if I'm not happy with a repair or a device I bought?",
-    a: "Devices we sell carry a 1-year warranty, repairs carry 90 days, and parts and accessories 6 months — as long as there's no physical or liquid damage. If something's genuinely wrong, bring it back.",
+    q: "What if I'm not happy with a repair or something I bought?",
+    a: "Repairs carry a 90-day warranty, and parts and accessories 6 months — as long as there's no physical or liquid damage. If something's genuinely wrong, bring it back.",
   },
 ];
 

@@ -275,37 +275,6 @@ export const SEO_PAGES = {
     links: [["/repairs", "All repairs and booking"], ["/phone-repair-sydney", "Phone repair Sydney"]],
     cta: ["/repairs#book", "Book a watch repair"],
   },
-
-  "used-phones-sydney": {
-    title: "Used Phones Sydney — Refurbished iPhones & Androids, 1-Year Warranty",
-    desc: "Buy a used phone in Sydney without the Marketplace risk: graded, tested and IMEI-checked refurbished phones with a 1-year warranty, 30-day returns and 80%+ battery health.",
-    h1: "Used and refurbished phones in Sydney",
-    intro: [
-      "Buying a second-hand phone from a stranger means guessing: is it stolen, locked to someone's account, or about to need a battery? Every phone we sell has been through our checks, has its IMEI checked against the blacklist, is factory reset and is graded honestly.",
-      "You get a 1-year warranty, 30-day returns and at least 80% battery health (conditions apply), at second-hand prices.",
-    ],
-    stock: true,
-    sections: [
-      { h: "Our grades", list: [
-        "Grade A, Excellent: looks and works like new, no visible wear.",
-        "Grade B, Good: light signs of use, works perfectly.",
-        "Grade C, Fair: visible wear, works perfectly, the lowest price.",
-      ] },
-      { h: "Versus buying on Marketplace or Gumtree", list: [
-        "IMEI checked: not blacklisted, lost or stolen, and not locked to an account.",
-        "1-year warranty from a real business, plus your rights under the Australian Consumer Law.",
-        "30-day returns, and someone to call if anything goes wrong.",
-      ] },
-    ],
-    faq: [
-      ["Are your used phones unlocked?", "They're factory reset and not locked to anyone's iCloud or Google account. Ask us about a specific phone's network if you're unsure."],
-      ["What warranty do used phones have?", "1 year on hardware faults from the date of purchase, plus 30-day returns (conditions apply)."],
-      ["What if it's not right for me?", "You have 30 days to return it (conditions apply, see our Terms), and the 1-year warranty covers hardware faults after that."],
-      ["Can I trade in my old phone?", "Yes. Get an instant quote for your old phone and put it toward your next one."],
-    ],
-    links: [["/shop", "See every phone in stock"], ["/blog/refurbished-grades-explained", "Guide: refurbished grades explained"], ["/quote", "Trade in your old phone"]],
-    cta: ["/shop", "Shop phones in stock"],
-  },
 };
 
 export const SEO_SLUGS = Object.keys(SEO_PAGES);

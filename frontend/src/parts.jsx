@@ -43,7 +43,8 @@ export default function Parts() {
   const [modelFilter, setModelFilter] = useState(params.get("model") || "");
   const [dept, setDept] = useState(["accessories", "parts"].includes(params.get("dept")) ? params.get("dept") : "all");
   const [phoneBrand, setPhoneBrand] = useState("");
-  const [sort, setSort] = useState("featured");
+  const [sort, setSort] = useState(params.get("sale") ? "discount" : "featured");
+  const [onlySale, setOnlySale] = useState(!!params.get("sale"));
   const [visible, setVisible] = useState(24);
   const [productId, setProductId] = useState(params.get("p") || "");
   const [cart, setCart] = useState(() => { try { return JSON.parse(localStorage.getItem(CART_KEY) || "[]"); } catch (e) { return []; } });
@@ -64,6 +65,8 @@ export default function Parts() {
     setDept(["accessories", "parts"].includes(p.get("dept")) ? p.get("dept") : "all");
     setModelFilter(p.get("model") || "");
     setSearch(p.get("q") || "");
+    setOnlySale(!!p.get("sale"));
+    if (p.get("sale")) setSort("discount");
     setVisible(24);
   }, [routerLoc.search]);
   useEffect(() => { (async () => { setAccessories((await loadJSON("accessories", true)) || []); })(); }, []);
@@ -78,8 +81,11 @@ export default function Parts() {
   const categories = ["All", ...new Set(inStock.filter(inDept).map((x) => x.category).filter(Boolean))];
   const q = search.trim().toLowerCase();
   const mq = modelFilter.trim().toLowerCase();
-  const SORTS = { featured: (x, y) => String(y.createdAt || "").localeCompare(String(x.createdAt || "")), low: (x, y) => x.sellPrice - y.sellPrice, high: (x, y) => y.sellPrice - x.sellPrice };
-  const filtered = inStock.filter((a) => inDept(a) && (categoryFilter === "All" || a.category === categoryFilter) &&
+  const saleOf = (a) => (Number(a.compareAtPrice) > Number(a.sellPrice) ? 1 - a.sellPrice / a.compareAtPrice : 0);
+  const SORTS = { featured: (x, y) => String(y.createdAt || "").localeCompare(String(x.createdAt || "")), low: (x, y) => x.sellPrice - y.sellPrice, high: (x, y) => y.sellPrice - x.sellPrice, discount: (x, y) => saleOf(y) - saleOf(x) || x.sellPrice - y.sellPrice };
+  const onSale = inStock.filter((a) => saleOf(a) > 0);
+  const topOff = onSale.length ? Math.round(Math.max(...onSale.map(saleOf)) * 100) : 0;
+  const filtered = inStock.filter((a) => inDept(a) && (!onlySale || saleOf(a) > 0) && (categoryFilter === "All" || a.category === categoryFilter) &&
     (!q || `${a.name} ${a.category} ${a.compatibleWith || ""}`.toLowerCase().includes(q)) &&
     (!mq || `${a.compatibleWith || ""} ${a.name}`.toLowerCase().includes(mq))).sort(SORTS[sort] || SORTS.featured);
   const phoneBrands = [...new Set(DEFAULT_CATALOG.filter((d) => d.category === "phone").map((d) => d.brand))];
@@ -148,7 +154,7 @@ export default function Parts() {
         <a href="/quote" className="cs-btn" style={{ ...primary(), textDecoration: "none", display: "inline-block" }}>Get an Instant Quote</a>
       </div>
       <div style={{ marginTop: 16, display: "flex", gap: 12, flexWrap: "wrap" }}>
-        <a href="/shop" className="cs-card" style={{ flex: 1, minWidth: 200, border: `1px solid ${line}`, padding: 16, textDecoration: "none", color: paper, background: panel }}><div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>Need a whole device?</div><div style={{ fontSize: 12.5, color: muted }}>Browse graded refurbished stock →</div></a>
+        <a href="/quote" className="cs-card" style={{ flex: 1, minWidth: 200, border: `1px solid ${line}`, padding: 16, textDecoration: "none", color: paper, background: panel }}><div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>Got an old phone lying around?</div><div style={{ fontSize: 12.5, color: muted }}>Get an instant quote for it →</div></a>
         <a href="/repairs" className="cs-card" style={{ flex: 1, minWidth: 200, border: `1px solid ${line}`, padding: 16, textDecoration: "none", color: paper, background: panel }}><div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>Prefer we fit it for you?</div><div style={{ fontSize: 12.5, color: muted }}>Book a repair →</div></a>
       </div>
     </>
@@ -279,6 +285,17 @@ export default function Parts() {
       </div>
       {CrossLinks}
     </>) : (<>
+      {onSale.length > 0 && (
+        <button type="button" onClick={() => { const on = !onlySale; setOnlySale(on); setSort(on ? "discount" : "featured"); setVisible(24); setUrl("sale", on ? "1" : ""); }} aria-pressed={onlySale}
+          style={{ all: "unset", boxSizing: "border-box", cursor: "pointer", display: "flex", alignItems: "center", gap: 12, width: "100%", borderRadius: 14, padding: "14px 16px", marginBottom: 12, background: "linear-gradient(135deg, #B42318, #7A1F2B)", color: "#fff" }}>
+          <span style={{ fontSize: 26 }} aria-hidden="true">🏷️</span>
+          <span style={{ flex: 1 }}>
+            <span style={{ display: "block", fontWeight: 800, fontSize: 16 }}>Clearance sale: up to {topOff}% off</span>
+            <span style={{ display: "block", fontSize: 13, opacity: 0.9 }}>{onSale.length} product{onSale.length === 1 ? "" : "s"} marked down while stock lasts. Free click &amp; collect.</span>
+          </span>
+          <span style={{ fontWeight: 800, fontSize: 13.5, whiteSpace: "nowrap", background: "rgba(255,255,255,.18)", borderRadius: 999, padding: "6px 12px" }}>{onlySale ? "Show everything" : "Shop the sale →"}</span>
+        </button>
+      )}
       <div style={{ background: "var(--mr-surface-2)", borderRadius: 14, padding: 14, marginBottom: 12 }}>
         <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8 }}>📱 Shop by your phone</div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -312,9 +329,9 @@ export default function Parts() {
         ))}
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 12, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 13.5, color: muted }}>{filtered.length} product{filtered.length === 1 ? "" : "s"}</span>
+        <span style={{ fontSize: 13.5, color: muted }}>{filtered.length} product{filtered.length === 1 ? "" : "s"}{onlySale ? " on sale" : ""}</span>
         <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort" style={{ ...input, marginBottom: 0, width: "auto", padding: "9px 12px", fontSize: 14 }}>
-          <option value="featured">Newest</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option>
+          <option value="featured">Newest</option><option value="discount">Biggest discount</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option>
         </select>
       </div>
       {filtered.length === 0 && <div style={{ color: muted, fontSize: 14, marginBottom: 20 }}>No matches. Try a different search, or <a href="/help" style={{ color: brass }}>ask us</a> — we may have it in store.</div>}

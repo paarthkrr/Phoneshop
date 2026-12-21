@@ -110,7 +110,6 @@ export function marketplaceListing(item, { site = "https://mobilerecellr.com.au"
     "Tested by our technicians, IMEI checked (not blocked, not stolen), factory reset and ready to use.",
     "12-month warranty and 30-day returns from Mobile Recellr, a real shop, not a private seller.",
     `Pick up in ${suburb} or we can post it. Pay by cash or bank transfer.`,
-    `See photos and buy online: ${site}/shop?item=${encodeURIComponent(item.id)}`,
   ];
   return { title, price: Math.round(Number(item.listedPrice) || 0), text: `${title}\n$${Math.round(Number(item.listedPrice) || 0)}\n\n${lines.join("\n")}` };
 }

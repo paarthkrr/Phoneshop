@@ -4,6 +4,13 @@ The running record of the work on this repo with Claude (Oct–Dec 2026). Newest
 `CLAUDE.md` has the rules and the deploy routine.
 
 ## Owner's decisions to keep
+- **Dec 2026 pivot:** no phone sales in Australia. Website = repairs + buying phones +
+  accessories. /shop, /used-phones-sydney and the refurbished-grades guide redirect to the
+  accessories sale. Next ~1.5 months: clear $2–4k of old accessories (clearance on the
+  website, in store with repairs, eBay/Marketplace/bundles, Google free listings), then
+  new-model accessories from a supplier with Google Ads. Shopify was considered and
+  parked: the site already has an accessories shop; the missing piece is online card
+  payment (Stripe, needs the owner's account).
 - **Licence:** buying/selling used phones needs an NSW second-hand dealer licence; until
   it arrives the shop does repairs only. The website keeps its buy/sell pages as they are
   ("website waise rakh, order accept nahi karenge").
