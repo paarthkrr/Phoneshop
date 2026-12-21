@@ -8,21 +8,6 @@ const accessoryLinks = ACCESSORY_CATEGORIES.filter((c) => c !== "Other").map((c)
 const partLinks = PART_CATEGORIES.filter((c) => c !== "Other parts").map((c) => ({ label: c, to: "/parts" + qs({ dept: "parts", cat: c }) }));
 
 export const MENU = [
-  { id: "phones", icon: "phone", label: "Phones", blurb: "Refurbished and tested", to: "/shop", match: ["/shop"], cta: "Browse all phones →",
-    groups: [
-      { title: "Shop by brand", links: [
-        { label: "All phones", to: "/shop" },
-        { label: "iPhone", to: "/shop?brand=Apple" },
-        { label: "Samsung", to: "/shop?brand=Samsung" },
-        { label: "Google Pixel", to: "/shop?brand=Google" },
-      ] },
-      { title: "Shop by condition", links: [
-        { label: "Excellent", note: "Like new", to: "/shop?grade=A" },
-        { label: "Good", note: "Light wear", to: "/shop?grade=B" },
-        { label: "Fair", note: "More wear", to: "/shop?grade=C" },
-      ] },
-    ],
-    promo: { icon: "shield", title: "Tested before it's sold", text: "49-point check and a 1-year warranty on refurbished phones.", cta: "Browse phones", to: "/shop" } },
   { id: "sell", icon: "tag", label: "Sell", blurb: "Get an instant quote", to: "/quote", match: ["/quote", "/sell"], cta: "Start a quote →",
     groups: [
       { title: "Sell your phone", cols: 2, links: [
@@ -57,7 +42,7 @@ export const MENU = [
     groups: [
       { title: "Shop accessories", cols: 2, links: [{ label: "All accessories", to: "/accessories" + qs({ dept: "accessories" }) }, ...accessoryLinks] },
     ],
-    promo: { icon: "zap", title: "Free express shipping", text: "On phones and accessory orders over $100.", cta: "Shop accessories", to: "/accessories" + qs({ dept: "accessories" }) } },
+    promo: { icon: "zap", title: "Clearance sale on now", text: "Cases, cables, chargers and more, marked down. Free express shipping over $100.", cta: "See the sale", to: "/accessories" + qs({ dept: "accessories", sale: "1" }) } },
   { id: "parts", icon: "chip", label: "Parts", blurb: "Genuine & premium repair parts", to: "/parts" + qs({ dept: "parts" }), match: ["/parts"], cta: "Browse all parts →",
     groups: [
       { title: "Repair parts", links: [{ label: "All parts", to: "/parts" + qs({ dept: "parts" }) }, ...partLinks] },
@@ -80,10 +65,7 @@ export const MENU = [
 
 // Compact "Shop" column for the footer.
 export const FOOTER_SHOP = [
-  { label: "Refurbished phones", to: "/shop" },
-  { label: "iPhone", to: "/shop?brand=Apple" },
-  { label: "Samsung", to: "/shop?brand=Samsung" },
-  { label: "Google Pixel", to: "/shop?brand=Google" },
+  { label: "Accessories clearance", to: "/accessories" + qs({ dept: "accessories", sale: "1" }) },
   { label: "Accessories", to: "/accessories" + qs({ dept: "accessories" }) },
   { label: "Phone parts", to: "/parts" + qs({ dept: "parts" }) },
 ];

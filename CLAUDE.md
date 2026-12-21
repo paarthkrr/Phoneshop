@@ -4,10 +4,14 @@ Read `docs/PROJECT-HISTORY.md` for everything built so far, what's still open, a
 owner's decisions. This file is the short version: how to work on this repo.
 
 ## The business
-Mobile Recellr, a phone repair shop in Sydney (mobilerecellr.com.au). Repairs are the
-business right now. Buying and selling used phones is **paused until the NSW second-hand
-dealer licence arrives**: keep the website's buy/sell pages as they are (the owner's
-decision), but don't push those flows. Repairs need no special licence.
+Mobile Recellr, a phone repair shop in Sydney (mobilerecellr.com.au). Since Dec 2026 the
+business is: **repairs, buying phones (trade-ins), and phone accessories**. It does **not
+sell phones** in Australia any more: the website's phone shop (/shop) was removed and
+redirects to the accessories sale. Short term (about 1.5 months from Dec 2026) the focus is
+clearing old accessory stock for cash flow; after that, new-model accessories from a
+supplier sold with Google Ads, alongside repairs and trade-ins. Buying phones from the
+public still needs the NSW second-hand dealer licence (being applied for). Repairs and
+new accessories need no licence.
 
 ## How the owner wants replies
 - Hinglish, as an advisor, not an assistant. Never open by agreeing; lead with the

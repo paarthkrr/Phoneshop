@@ -35,7 +35,7 @@ export default function SiteFooter() {
   const why = [
     ["Genuine or premium parts", "M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z M9 12l2 2 4-4"],
     ["Price match guarantee", "M20 12l-8 8-9-9V3h8l9 9z M7.5 7.5h.01"],
-    ["1-year warranty on devices", "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 7v5l3 2"],
+    ["90-day warranty on repairs", "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 7v5l3 2"],
     ["Free express shipping over $100", "M3 7h11v9H3z M14 10h4l3 3v3h-7 M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M18 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"],
     ["Same-day repairs in store", "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4 2.5-2.5z"],
     ["Phones, tablets, laptops & watches", "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z M11 18h2"],

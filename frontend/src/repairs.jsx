@@ -310,9 +310,9 @@ export default function Repairs() {
         </div>
 
         <div style={{ marginTop: 30, display: "flex", gap: 12, flexWrap: "wrap" }}>
-          <a href="/shop" style={{ flex: 1, minWidth: 200, border: `1px solid ${line}`, borderRadius: 3, padding: 16, textDecoration: "none", color: paper, background: panel }} className="cs-card">
-            <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>Need a whole new device instead?</div>
-            <div style={{ fontSize: 12.5, color: muted }}>Browse graded refurbished stock →</div>
+          <a href="/accessories?dept=accessories&sale=1" style={{ flex: 1, minWidth: 200, border: `1px solid ${line}`, borderRadius: 3, padding: 16, textDecoration: "none", color: paper, background: panel }} className="cs-card">
+            <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>Protect it after the repair</div>
+            <div style={{ fontSize: 12.5, color: muted }}>Cases and screen protectors on sale →</div>
           </a>
           <a href="/parts" style={{ flex: 1, minWidth: 200, border: `1px solid ${line}`, borderRadius: 3, padding: 16, textDecoration: "none", color: paper, background: panel }} className="cs-card">
             <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>DIY fix?</div>

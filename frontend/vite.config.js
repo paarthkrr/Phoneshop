@@ -60,13 +60,15 @@ function legacyEntryForwarders() {
 // depending on the dashboard rewrite rule at all — that rule was returning
 // an empty page for every address except the homepage.
 const STATIC_ROUTES = [
-  "quote", "sell", "shop", "repairs", "areas-we-serve", "home-service", "parts", "accessories", "about", "faq", "help", "contact", "blog", "tutorials", "privacy", "terms",
+  "quote", "sell", "repairs", "areas-we-serve", "home-service", "parts", "accessories", "about", "faq", "help", "contact", "blog", "tutorials", "privacy", "terms",
   "portal", "portal/pricing", "portal/inspect", "portal/pos", "portal/repairs", "portal/till", "portal/crm", "portal/team", "portal/products",
   "portal/activity", "portal/unlock",
   "staff", "staff/admin", "staff/inspect", "staff/pos", "staff/repairs", "staff/till", "staff/crm",
 ];
 // Guides and sell-by-brand pages come straight from their source lists, so a
 // new guide or brand gets its page file, SEO tags and sitemap entry automatically.
+// Removed pages and where they now go (phones are no longer sold online).
+const REDIRECTS = { "shop": "/accessories?dept=accessories&sale=1", "used-phones-sydney": "/accessories?dept=accessories&sale=1", "blog/refurbished-grades-explained": "/blog" };
 const ROUTES = [...STATIC_ROUTES, ...SEO_SLUGS, ...POSTS.map((p) => `blog/${p.slug}`), ...Object.keys(SELL_BRAND_NAMES).map((b) => `sell/${b}`)];
 // Pages Google should index (not staff tools or duplicate aliases).
 const SITEMAP_EXCLUDE = new Set(["sell", "parts", "help"]);
@@ -78,7 +80,6 @@ const SEO_H1 = {
   "": "Sell your phone in Sydney. Get paid today.",
   "quote": "Sell your phone in Sydney \u2014 instant quote, cash paid",
   "sell": "Sell your phone \u2014 instant quote",
-  "shop": "Refurbished phones, graded and tested",
   "repairs": "Phone repairs in Sydney from $55",
   "areas-we-serve": "Phone repairs across Sydney",
   "accessories": "Phone accessories, parts and DIY kits",
@@ -128,7 +129,7 @@ function seoBody(route) {
   const meta = metaFor(route ? "/" + route : "/");
   const h1 = esc(seoH1(route));
   const intro = meta ? esc(meta.desc) : "";
-  const links = [["/quote","Sell your phone"],["/repairs","Phone repairs"],["/shop","Refurbished phones"],["/accessories","Accessories"],["/home-service","At your door"],["/about","About us"],["/contact","Contact"]]
+  const links = [["/quote","Sell your phone"],["/repairs","Phone repairs"],["/accessories?dept=accessories&sale=1","Accessories sale"],["/accessories","Accessories"],["/home-service","At your door"],["/about","About us"],["/contact","Contact"]]
     .map(([h,t]) => `<a href="${h}">${t}</a>`).join("");
   return bootShell(route ? "page" : "home", `
         <h1>${h1}</h1>
@@ -215,9 +216,14 @@ function pagePerRoute() {
         fs.writeFileSync(path.join(options.dir, r, "index.html"), withMeta(html, r, base));
       }
       fs.writeFileSync(path.join(options.dir, "index.html"), withMeta(html, "", base));
+      // Pages that were removed: a small page that sends people (and search engines) on.
+      for (const [from, to] of Object.entries(REDIRECTS)) {
+        fs.mkdirSync(path.join(options.dir, from), { recursive: true });
+        fs.writeFileSync(path.join(options.dir, from, "index.html"), `<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><title>Moved</title><meta name="robots" content="noindex"><link rel="canonical" href="${base}${to}"><meta http-equiv="refresh" content="0; url=${to}"><script>location.replace(${JSON.stringify(to)})</script></head><body><a href="${to}">This page has moved</a></body></html>`);
+      }
       const today = new Date().toISOString().slice(0, 10);
       const urls = ["", ...ROUTES.filter((r) => !isStaffRoute(r) && !SITEMAP_EXCLUDE.has(r))];
-      const pri = (r) => r === "" ? "1.0" : ["quote", "repairs", "shop", "accessories", ...SEO_SLUGS].includes(r) || r.startsWith("sell/") ? "0.8" : r.startsWith("blog") ? "0.6" : "0.4";
+      const pri = (r) => r === "" ? "1.0" : ["quote", "repairs", "accessories", ...SEO_SLUGS].includes(r) || r.startsWith("sell/") ? "0.8" : r.startsWith("blog") ? "0.6" : "0.4";
       fs.writeFileSync(path.join(options.dir, "sitemap.xml"),
         `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
         urls.map((r) => `  <url><loc>${base}/${r}</loc><lastmod>${today}</lastmod><priority>${pri(r)}</priority></url>`).join("\n") + "\n</urlset>\n");

@@ -314,6 +314,10 @@ function ProductList({ items, setItems, dirty, onSave, onSaveNow }) {
         <strong style={{ fontSize: 14 }}>{sel.length} selected</strong>
         <input value={pct} onChange={(e) => setPct(e.target.value)} placeholder="±%" inputMode="decimal" aria-label="Price change percent" style={{ ...input, width: 80 }} />
         <button onClick={() => { const p = parseFloat(pct); if (p) bulk((i) => ({ ...i, sellPrice: Math.max(0.95, Math.round(i.sellPrice * (1 + p / 100)) - 0.05) })); }} style={btn(brass)}>Change price</button>
+        {/* Clearance: the current price becomes the "Was" price, so the shop shows the sale badge and crossed-out price. */}
+        <button title="Type a % (e.g. 40), then put the selected products on sale" onClick={() => { const p = Math.abs(parseFloat(pct)); if (!(p > 0 && p < 95)) { window.alert("Type how much off, e.g. 40 for 40% off."); return; }
+          bulk((i) => { const was = Number(i.compareAtPrice) > Number(i.sellPrice) ? Number(i.compareAtPrice) : Number(i.sellPrice); return { ...i, compareAtPrice: was, sellPrice: Math.max(0.95, Math.round(was * (1 - p / 100)) - 0.05) }; }); }} style={btn("#B42318")}>Put on sale −{Math.abs(parseFloat(pct)) || "…"}%</button>
+        <button onClick={() => bulk((i) => (Number(i.compareAtPrice) > Number(i.sellPrice) ? { ...i, sellPrice: Number(i.compareAtPrice), compareAtPrice: undefined } : i))} style={btn("transparent", paper)}>End sale</button>
         <button onClick={() => bulk((i) => ({ ...i, showOnline: false }))} style={btn("transparent", paper)}>Hide online</button>
         <button onClick={() => bulk((i) => ({ ...i, showOnline: true }))} style={btn("transparent", paper)}>Show online</button>
         <button onClick={() => { if (window.confirm(`Remove ${sel.length} products?`)) bulk((i) => ({ ...i, archived: true })); }} style={btn("transparent", red)}>Remove</button>
@@ -326,6 +330,7 @@ function ProductList({ items, setItems, dirty, onSave, onSaveNow }) {
       <label style={{ fontSize: 13, color: muted, display: "flex", gap: 6, alignItems: "center", marginBottom: 6 }}>
         <input type="checkbox" checked={pageItems.length > 0 && pageItems.every((i) => sel.includes(i.id))} onChange={(e) => setSel(e.target.checked ? [...new Set([...sel, ...pageItems.map((i) => i.id)])] : sel.filter((id) => !pageItems.some((i) => i.id === id)))} /> Select all on this page · {shown.length} shown
       </label>
+      {shown.length > pageItems.length && <button type="button" onClick={() => setSel(shown.map((x) => x.id))} style={{ ...btn("transparent", paper), padding: "6px 12px", fontSize: 13, marginBottom: 8 }}>Select all {shown.length} shown</button>}
       {pageItems.map((i) => (
         <div key={i.id} style={{ display: "flex", gap: 10, alignItems: "center", padding: "9px 0", borderTop: `1px solid ${line}`, flexWrap: "wrap" }}>
           <input type="checkbox" checked={sel.includes(i.id)} onChange={() => setSel(sel.includes(i.id) ? sel.filter((x) => x !== i.id) : [...sel, i.id])} aria-label={`Select ${i.name}`} />

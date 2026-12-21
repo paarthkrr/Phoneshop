@@ -62,11 +62,11 @@ test("aged stock: suggests ~5% off ending in 9, never under cost, only after 30 
   assert.equal(agedDrop(item({ status: "sold", listedAt: new Date(Date.UTC(2026, 8, 1)).toISOString() }), now), null);
 });
 
-test("marketplace listing: title, price and a link to the phone", async () => {
+test("marketplace listing: title and price, no website link (phones aren't sold online)", async () => {
   const { marketplaceListing } = await import("../../frontend/src/device-flow.js");
   const l = marketplaceListing({ id: "INV-7", brand: "Apple", model: "iPhone 14", storage: "128GB", gradeId: "A", listedPrice: 899 });
   assert.equal(l.title, "Apple iPhone 14 128GB - Excellent - 12 month warranty");
   assert.equal(l.price, 899);
-  assert.match(l.text, /shop\?item=INV-7/);
+  assert.doesNotMatch(l.text, /shop\?item=/);
   assert.match(l.text, /^Apple iPhone 14 128GB - Excellent - 12 month warranty\n\$899\n/);
 });

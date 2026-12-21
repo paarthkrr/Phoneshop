@@ -14,7 +14,6 @@ const ink = "var(--mr-bg)", panel = "var(--mr-surface)", paper = "var(--mr-text)
 const RELATED = {
   "iphone-screen-repair-cost-sydney": ["/iphone-screen-repair-sydney", "iPhone screen repair in Sydney: prices and same-day booking"],
   "charging-port-dust-or-real-fault": ["/phone-repair-sydney", "Phone repair in Sydney, diagnosed before we quote"],
-  "refurbished-grades-explained": ["/used-phones-sydney", "Used and refurbished phones in Sydney, graded and tested"],
   "how-much-is-my-old-phone-worth": ["/quote", "Get an instant quote for your phone"],
   "sell-phone-or-trade-in-with-apple-samsung": ["/quote", "Get an instant quote for your phone"],
   "how-to-prepare-your-phone-before-selling": ["/quote", "Ready? Get an instant quote"],
@@ -77,7 +76,7 @@ export default function Blog() {
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;500;700&display=optional');`}</style>
       <div style={{ maxWidth: 680, margin: "0 auto", padding: "40px 16px 80px" }}>
         <h1 style={{ margin: 0, fontWeight: 400, fontFamily: "'Archivo Black', sans-serif", fontSize: 30, letterSpacing: "-0.01em", marginBottom: 8 }}>Guides</h1>
-        <div style={{ color: muted, fontSize: 14, marginBottom: 30 }}>Straight answers on repairs, trade-ins, and buying refurbished — no fluff.</div>
+        <div style={{ color: muted, fontSize: 14, marginBottom: 30 }}>Straight answers on repairs, trade-ins and looking after your phone — no fluff.</div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           {POSTS.map((p) => (

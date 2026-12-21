@@ -4,7 +4,7 @@ import { withBusinessDefaults, waLink } from "./business-info.js";
 
 // Floating "Ask us" button on every customer page. The chat panel itself loads only when first opened.
 const ChatPanel = React.lazy(() => import("./chat-panel.jsx"));
-const teaserFor = (p) => p.startsWith("/repairs") ? "Want a repair price? Ask me, I know them." : p.startsWith("/shop") ? "Not sure which phone to pick? I can help you find one." : p.startsWith("/quote") || p.startsWith("/sell") ? "Questions about selling your phone? Ask here." : p.startsWith("/parts") || p.startsWith("/accessories") ? "Looking for the right part? Ask me." : "Questions about a repair or selling your phone? Ask us here.";
+const teaserFor = (p) => p.startsWith("/repairs") ? "Want a repair price? Ask me, I know them." : p.startsWith("/quote") || p.startsWith("/sell") ? "Questions about selling your phone? Ask here." : p.startsWith("/parts") || p.startsWith("/accessories") ? "Looking for the right part? Ask me." : "Questions about a repair or selling your phone? Ask us here.";
 const isStaffPath = (p) => /^\/(portal|staff)(\/|$)/.test(p);
 
 const CSS = `

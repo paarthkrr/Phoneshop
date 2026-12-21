@@ -277,15 +277,15 @@ function Hero({ quoteModels, allModels, condCfg }) {
         <style>{HERO_CSS}</style>
         <div className="mvx-hero-inner">
           <div>
-            <div className="mvx-eyebrow mvx-in" style={{ animationDelay: "0.1s" }}><i />SYDNEY · SELL · REPAIR · BUY</div>
+            <div className="mvx-eyebrow mvx-in" style={{ animationDelay: "0.1s" }}><i />SYDNEY · SELL · REPAIR · PROTECT</div>
             <h1 className="mvx-h1">
               <span className="mvx-line"><span className="mvx-chrome" style={{ animationDelay: "0.2s" }}>Sell your phone.</span></span>
               <span className="mvx-line"><span className="mvx-chrome" style={{ animationDelay: "0.34s" }}>Get paid today.</span></span>
             </h1>
-            <p className="mvx-sub mvx-in" style={{ animationDelay: "0.6s" }}>Sell it. Fix it. Find your next one. We collect from your door anywhere in Sydney and pay you in cash.</p>
+            <p className="mvx-sub mvx-in" style={{ animationDelay: "0.6s" }}>Sell it. Fix it. Protect it. We collect from your door anywhere in Sydney and pay you in cash.</p>
             <div className="mvx-ctas mvx-in" style={{ animationDelay: "0.72s" }}>
               <a href="/quote" className="mvx-cta">Sell my phone <span aria-hidden="true">→</span></a>
-              <a href="/shop" className="mvx-cta2">Shop refurbished</a>
+              <a href="/accessories?dept=accessories&sale=1" className="mvx-cta2">Accessories sale</a>
             </div>
             <div className="mvx-pills mvx-in" style={{ animationDelay: "0.85s" }}>
               <span><Ico k="truck" />Home collection</span>
@@ -338,7 +338,7 @@ function Hero({ quoteModels, allModels, condCfg }) {
           <div><Ico k="truck" />Free Sydney home collection</div>
           <div><Ico k="shield" />49-point quality inspection</div>
           <div><Ico k="bolt" />Same-day in-store repairs</div>
-          <div><Ico k="box" />1-year warranty on devices</div>
+          <div><Ico k="box" />90-day warranty on repairs</div>
         </div>
       </div>
     </>
@@ -372,7 +372,7 @@ const ink = "var(--mr-bg)", panel = "var(--mr-surface)", paper = "var(--mr-text)
 // with their core actions rather than burying them.
 const ACTIONS = [
   { href: "/quote", icon: "💰", title: "Sell your device", desc: "Instant quote, then we collect from your door anywhere in Sydney and pay you in cash.", cta: "Get a quote" },
-  { href: "/shop", icon: "📱", title: "Buy refurbished", desc: "Graded, tested, 1-year warranty and free express shipping.", cta: "Shop now" },
+  { href: "/accessories?dept=accessories&sale=1", icon: "🏷️", title: "Accessories sale", desc: "Cases, cables, chargers and screen protectors, marked down. Click & collect or fast shipping.", cta: "Shop the sale" },
   { href: "/repairs", icon: "🔧", title: "Get it repaired", desc: "Price match guarantee, genuine or premium parts, done same day in store.", cta: "Book a repair" },
 ];
 
@@ -382,12 +382,12 @@ const TRUST = [
   { area: "big", ic: "home", title: "Home collection across Sydney", desc: "We come to you, check your phone on the spot, and pay you — in cash if you like." },
   { area: "par", ic: "chip", title: "Genuine or premium parts", desc: "You choose. We always tell you which part goes in." },
   { area: "pm", ic: "tag", title: "Price match guarantee", desc: "Found it cheaper? We'll match it." },
-  { area: "war", ic: "shield", title: "1-year warranty", desc: "On every device we sell. Repairs 90 days, parts & accessories 6 months." },
+  { area: "war", ic: "shield", title: "Warranty on every job", desc: "Repairs 90 days, parts & accessories 6 months." },
   { area: "gad", ic: "devices", title: "Every gadget", desc: "Phones, tablets, laptops and watches." },
   { area: "any", ic: "crack", title: "Any condition", desc: "Cracked, dead or water-damaged — we still make an offer." },
-  { area: "dat", ic: "lock", title: "Data wiped securely", desc: "Every device is fully erased before it's resold." },
+  { area: "dat", ic: "lock", title: "Free click & collect", desc: "Order accessories online and pick them up in store." },
   { area: "ret", ic: "return", title: "30-day returns", desc: "Changed your mind? Return online purchases within 30 days. Conditions apply." },
-  { area: "bat", ic: "battery", title: "Battery 80%+ guaranteed", desc: "Every refurbished phone we sell. Conditions apply." },
+  { area: "bat", ic: "battery", title: "Same-day battery swaps", desc: "Done in store, often while you wait when the part is in stock." },
 ];
 
 const BENTO_ICONS = {
@@ -485,7 +485,6 @@ const STEPS = [
 
 const GUIDES = [
   { href: "/blog/charging-port-dust-or-real-fault", title: "Your charging port probably isn't broken" },
-  { href: "/blog/refurbished-grades-explained", title: "What Grade A, B, or C actually means" },
   { href: "/blog/how-much-is-my-old-phone-worth", title: "How much is your old phone worth?" },
 ];
 
@@ -513,13 +512,7 @@ export default function Home() {
         setCondCfg(conditionCfg(cfg));
         setTopPhones(FEATURED_PHONES.map((m) => cat.find((d) => d.model === m)).filter(Boolean).map((d) => ({ model: d.model, brand: d.brand, imageUrl: d.imageUrl, upTo: upToFor(d, cfg) })).filter((x) => x.upTo > 0)); }
       setPhotos(Object.fromEntries(mergeCatalog(cfg && cfg.catalog).filter((d) => d.imageUrl).map((d) => [`${d.brand}|${d.model}`, d.imageUrl])));
-      // Featured deal: the highest-value device actually listed for sale right now.
-      try {
-        const r = window.storage && await window.storage.get("inventory", true);
-        const listed = r ? JSON.parse(r.value).filter((i) => i.status === "listed" && i.listedPrice > 0) : [];
-        setFeatured(listed.sort((a, x) => x.listedPrice - a.listedPrice)[0] || null);
-        setSpinUnit(listed.find((i) => hasSpin(i)) || null); // a real phone with a 360 photo set, if any
-      } catch (e) { /* no stock yet */ }
+      // Phones aren't sold online any more, so no "featured deal" or 360° phone here.
       // Only show numbers the owner has actually entered — never invented ones.
       const s = [];
       if (b.yearsInBusiness) s.push({ value: `${b.yearsInBusiness}+`, label: "Years in business" });
@@ -587,7 +580,7 @@ export default function Home() {
             <div style={{ background: "var(--mr-surface)", borderRadius: 20, padding: "18px 12px", maxWidth: 420, margin: "0 auto" }}>
               <SpinViewer frames={spinUnit.spinUrls} poster={spinUnit.photoUrl} alt={`${spinUnit.brand} ${spinUnit.model}`} />
             </div>
-            <a href="/shop" className="mv-chip" style={{ marginTop: 22 }}>Shop refurbished phones <span className="mv-arrow" aria-hidden="true">→</span></a>
+            <a href="/accessories?dept=accessories&sale=1" className="mv-chip" style={{ marginTop: 22 }}>Shop the accessories sale <span className="mv-arrow" aria-hidden="true">→</span></a>
           </div>
         </section>
       )}

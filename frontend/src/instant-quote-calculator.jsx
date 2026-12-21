@@ -1661,7 +1661,7 @@ export default function QuoteCalculator() {
             </button>
 
             <div style={{ marginTop: 20, display: "flex", gap: 10, flexWrap: "wrap" }}>
-              <a href="/shop" style={{ flex: 1, minWidth: 160, border: `1px solid ${line}`, borderRadius: 3, padding: 12, textDecoration: "none", color: paper, fontSize: 12.5, textAlign: "center" }}>Browse refurbished stock →</a>
+              <a href="/accessories?dept=accessories&sale=1" style={{ flex: 1, minWidth: 160, border: `1px solid ${line}`, borderRadius: 3, padding: 12, textDecoration: "none", color: paper, fontSize: 12.5, textAlign: "center" }}>Accessories on sale →</a>
               <a href="/repairs" style={{ flex: 1, minWidth: 160, border: `1px solid ${line}`, borderRadius: 3, padding: 12, textDecoration: "none", color: paper, fontSize: 12.5, textAlign: "center" }}>Need a repair too? →</a>
             </div>
           </div>

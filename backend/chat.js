@@ -2,7 +2,7 @@
 // - Works only when an AI key is set: ANTHROPIC_API_KEY (Claude Haiku by default) or GROQ_API_KEY (free tier, open models).
 //   Without a key it answers { mode: "faq" } and the page uses its built-in answers. CHAT_PROVIDER=anthropic|groq picks one if both are set.
 // - Cost and abuse limits: per-visitor limits, a daily cap for the whole site, short inputs, short outputs.
-// - Answers come only from chat-knowledge.js (site policies) plus the live refurbished stock list.
+// - Answers come only from chat-knowledge.js (site policies).
 const { buildSystemPrompt, ALLOWED_PATH } = require("./chat-knowledge.js");
 
 const ALLOWED_EXTERNAL = (href, waNum) => href === `https://wa.me/${waNum}` || href.startsWith(`https://wa.me/${waNum}?`);

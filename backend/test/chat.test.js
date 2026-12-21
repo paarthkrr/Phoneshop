@@ -66,11 +66,12 @@ test("without an API key the site falls back to its built-in answers", async () 
 });
 
 test("reply is cleaned: only real site links survive, handoff marker becomes a flag", async () => {
-  modelReply = { status: 200, text: "Screens start from $85. See [repairs](/repairs) or [our guide](https://evil.example/x) or [Android shop](/shop?brand=Samsung).\nVisit https://spam.example now <b>hi</b>\n[[HANDOFF]]" };
+  modelReply = { status: 200, text: "Screens start from $85. See [repairs](/repairs) or [our guide](https://evil.example/x) or [cases](/accessories?dept=accessories) or [old phone shop](/shop?brand=Samsung).\nVisit https://spam.example now <b>hi</b>\n[[HANDOFF]]" };
   const j = await (await chat([user("screen price?")], visitor())).json();
   assert.equal(j.mode, "ai");
   assert.equal(j.handoff, true);
-  assert.ok(j.reply.includes("[repairs](/repairs)") && j.reply.includes("[Android shop](/shop?brand=Samsung)"));
+  assert.ok(j.reply.includes("[repairs](/repairs)") && j.reply.includes("[cases](/accessories?dept=accessories)"));
+  assert.ok(!j.reply.includes("/shop"), "phones aren't sold any more, so /shop links are dropped");
   assert.ok(!j.reply.includes("evil.example") && !j.reply.includes("spam.example") && !j.reply.includes("<b>") && !j.reply.includes("[[HANDOFF]]"));
   assert.ok(j.reply.includes("our guide"), "label kept as plain text");
 });
@@ -85,8 +86,8 @@ test("model gets the site's facts, live stock (listed only) and a capped, valid 
   const c = calls[0];
   assert.equal(c.model, "claude-haiku-4-5-20251001");
   assert.ok(c.max_tokens <= 500);
-  assert.ok(c.system.includes("Screen replacement from $85") && c.system.includes("1-year warranty") && c.system.includes("price match"));
-  assert.ok(c.system.includes("iPhone 13 128GB, grade B, $449"), "live stock included");
+  assert.ok(c.system.includes("Screen replacement from $85") && c.system.includes("90 days on repairs") && c.system.includes("price match"));
+  assert.ok(!c.system.includes("iPhone 13 128GB, grade B, $449") && c.system.includes("We do not sell phones"), "phones aren't sold any more: no stock, and the assistant says so");
   assert.ok(!c.system.includes("Galaxy S99"), "sold items are not offered");
   assert.ok(c.system.includes("/repairs"), "page context");
   assert.ok(c.messages.length <= 10 && c.messages[0].role === "user" && c.messages[c.messages.length - 1].role === "user");
@@ -161,7 +162,7 @@ test("Groq works as the (free) AI provider: key, model, system prompt, cleaned r
   assert.equal(g.headers.Authorization, "Bearer gsk_test");
   assert.equal(g.body.model, "llama-3.3-70b-versatile");
   assert.equal(g.body.messages[0].role, "system");
-  assert.ok(g.body.messages[0].content.includes("Screen replacement from $85") && g.body.messages[0].content.includes("iPhone 13 128GB, grade B, $449"));
+  assert.ok(g.body.messages[0].content.includes("Screen replacement from $85") && g.body.messages[0].content.includes("does not sell phones"));
   assert.deepEqual(g.body.messages.slice(1), [{ role: "user", content: "screen price?" }]);
   assert.equal(j.mode, "ai"); assert.equal(j.handoff, true);
   assert.ok(j.reply.includes("[repairs](/repairs)") && !j.reply.includes("evil.example") && !j.reply.includes("[[HANDOFF]]"));

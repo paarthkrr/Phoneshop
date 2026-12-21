@@ -5,7 +5,7 @@ import SeoLanding from "./seo-landing.jsx";
 import { SEO_SLUGS } from "./seo-pages.js";
 import { track } from "./track.js";
 import React, { useState, useEffect } from "react";
-import { BrowserRouter, Routes, Route, Link, useLocation, useNavigate, useNavigationType } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Link, Navigate, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 
 import AboutUs from "./about.jsx";
 import ContactUs from "./contact.jsx";
@@ -60,7 +60,6 @@ export function normPath(p) {
 // first page is up, so the first screen arrives sooner and later taps are still instant.
 const PUBLIC_LAZY = {
   QuoteCalculator: () => import("./instant-quote-calculator.jsx"),
-  Storefront: () => import("./storefront.jsx"),
   FAQ: () => import("./faq.jsx"),
   Help: () => import("./help.jsx"),
   Parts: () => import("./parts.jsx"),
@@ -72,7 +71,6 @@ const PUBLIC_LAZY = {
   legal: () => import("./legal.jsx"),
 };
 const QuoteCalculator = React.lazy(PUBLIC_LAZY.QuoteCalculator);
-const Storefront = React.lazy(PUBLIC_LAZY.Storefront);
 const FAQ = React.lazy(PUBLIC_LAZY.FAQ);
 const Help = React.lazy(PUBLIC_LAZY.Help);
 const Parts = React.lazy(PUBLIC_LAZY.Parts);
@@ -131,14 +129,13 @@ function isStaffPath(p) {
 
 const CUSTOMER_LINKS = [
   { to: "/quote", label: "Get a Quote" },
-  { to: "/shop", label: "Shop refurbished" },
   { to: "/repairs", label: "Repairs" },
-  { to: "/accessories", label: "Accessories" },
+  { to: "/accessories", label: "Accessories sale" },
 ];
 
 // Top strip. Wide screens show every message on one line; phones show one
 // message at a time (rotating), so the strip never takes more than one line.
-const ANNOUNCEMENTS = ["🏠 Home collection across Sydney", "💵 Get paid in cash", "✓ 49-point check", "⚡ Free express shipping over $100", "✓ 1-year warranty on phones"];
+const ANNOUNCEMENTS = ["🏷️ Accessories clearance sale on now", "🔧 Same-day repairs in store", "🏠 Home collection across Sydney", "⚡ Free express shipping over $100"];
 function AnnouncementBar() {
   const [i, setI] = useState(0);
   useEffect(() => { const t = setInterval(() => setI((n) => (n + 1) % ANNOUNCEMENTS.length), 4000); return () => clearInterval(t); }, []);
@@ -635,7 +632,7 @@ function NotFound() {
       <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap", marginBottom: 18 }}>
         <Link to="/quote" style={chip}>Sell my phone</Link>
         <Link to="/repairs" style={chip}>Book a repair</Link>
-        <Link to="/shop" style={chip}>Shop refurbished</Link>
+        <Link to="/accessories?dept=accessories&sale=1" style={chip}>Accessories sale</Link>
       </div>
       <Link to="/" style={{ color: brass }}>Back to the homepage</Link>
     </div>
@@ -736,7 +733,10 @@ function AnimatedRoutes() {
         <Route path="/quote" element={<QuoteCalculator />} />
         <Route path="/sell" element={<QuoteCalculator />} />
         <Route path="/sell/:brand" element={<SellBrand />} />
-        <Route path="/shop" element={<Storefront />} />
+        {/* Phones aren't sold online any more: old links go to the accessories sale. */}
+        <Route path="/shop" element={<Navigate to="/accessories?dept=accessories&sale=1" replace />} />
+        <Route path="/used-phones-sydney" element={<Navigate to="/accessories?dept=accessories&sale=1" replace />} />
+        <Route path="/blog/refurbished-grades-explained" element={<Navigate to="/blog" replace />} />
         <Route path="/repairs" element={<Repairs />} />
         <Route path="/parts" element={<Parts />} />
         <Route path="/accessories" element={<Parts />} />
