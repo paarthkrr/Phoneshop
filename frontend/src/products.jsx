@@ -281,7 +281,7 @@ function QuickAdd({ onSave }) {
 function loadImage(file) {
   return new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error("Not a photo we can read")); i.src = URL.createObjectURL(file); });
 }
-export function whitenEdges(data, w, h, tol = 60) {
+export function whitenEdges(data, w, h, tol = 60, transparent = false) {
   // data: RGBA Uint8ClampedArray. Background colour = average of the border pixels.
   let r = 0, g = 0, b = 0, n = 0;
   const add = (i) => { r += data[i]; g += data[i + 1]; b += data[i + 2]; n++; };
@@ -296,24 +296,81 @@ export function whitenEdges(data, w, h, tol = 60) {
   let changed = 0;
   while (stack.length) {
     const p = stack.pop(); if (seen[p]) continue; seen[p] = 1; if (!near(p)) continue;
-    const i = p * 4; data[i] = data[i + 1] = data[i + 2] = 255; changed++;
+    const i = p * 4; data[i] = data[i + 1] = data[i + 2] = 255; if (transparent) data[i + 3] = 0; changed++;
     const x = p % w, y = (p - x) / w;
     if (x > 0) stack.push(p - 1); if (x < w - 1) stack.push(p + 1); if (y > 0) stack.push(p - w); if (y < h - 1) stack.push(p + w);
   }
   return changed;
 }
-async function studioShot(file, { clean, size = 1000 }) {
+// Brighter, cleaner colours: stretch each channel (ignoring the darkest/lightest 1%),
+// then brightness, contrast and a little extra colour. Values: bright/contrast -50..50.
+export function enhancePixels(data, { auto = true, bright = 0, contrast = 0, vivid = 0 } = {}) {
+  // One stretch for all three channels (keeps true colours, no colour cast), and a
+  // gentle one: the dark point moves at most to 40 and the light point to 200.
+  const lo = [0, 0, 0], hi = [255, 255, 255];
+  if (auto) {
+    const hist = new Uint32Array(256); for (let i = 0; i < data.length; i += 4) { hist[data[i]]++; hist[data[i + 1]]++; hist[data[i + 2]]++; }
+    const total = (data.length / 4) * 3;
+    let acc = 0, a = 0; while (a < 255 && (acc += hist[a]) < total * 0.01) a++;
+    acc = 0; let z = 255; while (z > 0 && (acc += hist[z]) < total * 0.01) z--;
+    a = Math.min(a, 40); z = Math.max(z, 200);
+    lo.fill(a); hi.fill(z);
+  }
+  const k = (259 * (contrast * 2.55 + 255)) / (255 * (259 - contrast * 2.55)), add = bright * 2.55, sat = 1 + vivid / 100;
+  const lut = [0, 1, 2].map((c) => { const t = new Uint8ClampedArray(256); for (let v = 0; v < 256; v++) { const s = ((v - lo[c]) * 255) / (hi[c] - lo[c]); t[v] = k * (s - 128) + 128 + add; } return t; });
+  for (let i = 0; i < data.length; i += 4) {
+    let r = lut[0][data[i]], g = lut[1][data[i + 1]], b = lut[2][data[i + 2]];
+    if (sat !== 1) { const l = 0.299 * r + 0.587 * g + 0.114 * b; r = l + (r - l) * sat; g = l + (g - l) * sat; b = l + (b - l) * sat; }
+    data[i] = r; data[i + 1] = g; data[i + 2] = b;
+  }
+}
+// Light sharpen (unsharp 3x3) so pack text reads better after resizing.
+function sharpen(ctx, w, h, amount = 0.35) {
+  const src = ctx.getImageData(0, 0, w, h), d = src.data, o = new Uint8ClampedArray(d);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = (y * w + x) * 4; if (d[i + 3] === 0) continue;
+    for (let c = 0; c < 3; c++) {
+      const blur = (d[i - 4 + c] + d[i + 4 + c] + d[i - w * 4 + c] + d[i + w * 4 + c]) / 4;
+      o[i + c] = d[i + c] + (d[i + c] - blur) * amount * 2;
+    }
+  }
+  src.data.set(o); ctx.putImageData(src, 0, 0);
+}
+// Bounding box of the non-transparent pixels (the product), for auto-crop.
+function contentBox(data, w, h) {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+export const PHOTO_DEFAULTS = { clean: true, enhance: true, bright: 0, contrast: 0, vivid: 10, shadow: true, crop: true };
+async function studioShot(file, opts = {}) {
+  const o = { ...PHOTO_DEFAULTS, ...opts }, size = 1000, rot = ((o.rotate || 0) % 360 + 360) % 360;
   const img = await loadImage(file);
+  // 1. rotate + scale down into a working canvas
+  const s0 = Math.min(1, 1400 / Math.max(img.width, img.height));
+  const iw = Math.round(img.width * s0), ih = Math.round(img.height * s0), side = rot % 180 !== 0;
+  const t = document.createElement("canvas"); t.width = side ? ih : iw; t.height = side ? iw : ih;
+  const tc = t.getContext("2d", { willReadFrequently: true });
+  tc.translate(t.width / 2, t.height / 2); tc.rotate((rot * Math.PI) / 180); tc.drawImage(img, -iw / 2, -ih / 2, iw, ih); tc.setTransform(1, 0, 0, 1, 0, 0);
+  // 2. colours, 3. background, 4. sharpen
+  const px = tc.getImageData(0, 0, t.width, t.height);
+  if (o.enhance || o.bright || o.contrast || o.vivid) enhancePixels(px.data, { auto: o.enhance, bright: +o.bright || 0, contrast: +o.contrast || 0, vivid: +o.vivid || 0 });
+  const cleaned = o.clean ? whitenEdges(px.data, t.width, t.height, 60, true) > 0 : false;
+  tc.putImageData(px, 0, 0);
+  if (o.enhance) sharpen(tc, t.width, t.height);
+  // 5. crop to the product (only when the background was found)
+  let box = { x: 0, y: 0, w: t.width, h: t.height };
+  if (cleaned && o.crop) { const b = contentBox(px.data, t.width, t.height); if (b && b.w > 20 && b.h > 20) box = b; }
+  // 6. compose on white, centred, with an optional soft shadow under the product
   const cv = document.createElement("canvas"); cv.width = cv.height = size; const ctx = cv.getContext("2d");
   ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, size, size);
-  const pad = size * 0.06, s = Math.min((size - 2 * pad) / img.width, (size - 2 * pad) / img.height);
-  const w = Math.round(img.width * s), h = Math.round(img.height * s), x = Math.round((size - w) / 2), y = Math.round((size - h) / 2);
-  if (clean) {
-    const t = document.createElement("canvas"); t.width = w; t.height = h; const tc = t.getContext("2d"); tc.drawImage(img, 0, 0, w, h);
-    const px = tc.getImageData(0, 0, w, h); whitenEdges(px.data, w, h); tc.putImageData(px, 0, 0); ctx.drawImage(t, x, y);
-  } else ctx.drawImage(img, x, y, w, h);
+  const pad = size * (cleaned && o.crop ? 0.08 : 0.04), sc = Math.min((size - 2 * pad) / box.w, (size - 2 * pad) / box.h);
+  const w = Math.round(box.w * sc), h = Math.round(box.h * sc), x = Math.round((size - w) / 2), y = Math.round((size - h) / 2);
+  if (cleaned && o.shadow) { ctx.shadowColor = "rgba(0,0,0,0.18)"; ctx.shadowBlur = 28; ctx.shadowOffsetY = 14; }
+  ctx.drawImage(t, box.x, box.y, box.w, box.h, x, y, w, h);
+  ctx.shadowColor = "transparent";
   const small = document.createElement("canvas"); small.width = small.height = 640; small.getContext("2d").drawImage(cv, 0, 0, 640, 640);
-  return { full: cv.toDataURL("image/jpeg", 0.85), small: small.toDataURL("image/jpeg", 0.8) };
+  return { full: cv.toDataURL("image/jpeg", 0.88), small: small.toDataURL("image/jpeg", 0.8) };
 }
 async function uploadDataUrl(dataUrl) {
   if (!window.SHOP_API_BASE_URL || !window.shopAuth) return dataUrl;
@@ -328,16 +385,18 @@ async function aiDraft(small) {
 
 function FromPhotos({ onSave }) {
   const [rows, setRows] = useState([]);
-  const [clean, setClean] = useState(true); const [useAi, setUseAi] = useState(true);
+  const [useAi, setUseAi] = useState(true);
+  const [fx, setFxState] = useState(() => { try { return { ...PHOTO_DEFAULTS, ...JSON.parse(localStorage.getItem("mr-photo-fx") || "{}") }; } catch (e) { return PHOTO_DEFAULTS; } });
+  const setFx = (patch) => setFxState((f) => { const n = { ...f, ...patch }; try { localStorage.setItem("mr-photo-fx", JSON.stringify(n)); } catch (e) {} return n; });
   const [def, setDef] = useState({ price: "", compare: "", cost: "", stock: "1" });
   const upd = (key, patch) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
-  async function work(r) {
+  async function work(r, { ai = useAi, rotate = r.rotate || 0, settings = fx } = {}) {
     try {
-      const shot = await studioShot(r.file, { clean });
-      upd(r.key, { preview: shot.full, status: "uploading" });
-      const [url, draft] = await Promise.all([uploadDataUrl(shot.full), useAi ? aiDraft(shot.small).catch((e) => ({ error: e.message })) : null]);
+      const shot = await studioShot(r.file, { ...settings, rotate });
+      upd(r.key, { preview: shot.full, status: "uploading", rotate });
+      const [url, draft] = await Promise.all([uploadDataUrl(shot.full), ai ? aiDraft(shot.small).catch((e) => ({ error: e.message })) : null]);
       const d = draft && !draft.error ? draft : null;
-      upd(r.key, { imageUrl: url, status: "ready", aiError: draft && draft.error ? draft.error : "",
+      upd(r.key, { imageUrl: url, status: "ready", ...(ai ? { aiError: draft && draft.error ? draft.error : "" } : {}),
         ...(d ? { name: d.colour && !d.name.toLowerCase().includes(d.colour.toLowerCase()) ? `${d.name} (${d.colour})` : d.name, category: d.category, fits: (d.fits || []).join(", "), description: d.description, unsure: d.unsure || "" } : {}) });
     } catch (e) { upd(r.key, { status: "error", aiError: e.message || "Couldn't process this photo" }); }
   }
@@ -346,6 +405,13 @@ function FromPhotos({ onSave }) {
     const fresh = list.map((f, i) => ({ key: `${Date.now()}-${i}-${f.name}`, file: f, fileName: f.name, status: "waiting", name: f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").replace(/^IMG\s?\d+$/i, ""), category: "Cases & covers", fits: "", description: "", unsure: "", price: "", compare: "", cost: "", stock: "" }));
     setRows((rs) => [...rs, ...fresh]);
     let next = 0; const run = async () => { while (next < fresh.length) { const r = fresh[next++]; upd(r.key, { status: "working" }); await work(r); } };
+    await Promise.all([run(), run(), run()]);
+  }
+  // New look for photos already picked (details you typed are kept; AI isn't asked again).
+  async function redoAll() {
+    const list = rows.filter((r) => r.status === "ready" || r.status === "error"); let next = 0;
+    list.forEach((r) => upd(r.key, { status: "working" }));
+    const run = async () => { while (next < list.length) { const r = list[next++]; await work(r, { ai: false }); } };
     await Promise.all([run(), run(), run()]);
   }
   const val = (r, k) => (r[k] !== "" && r[k] != null ? r[k] : def[k]);
@@ -368,9 +434,24 @@ function FromPhotos({ onSave }) {
       <div style={{ fontSize: 14.5, lineHeight: 1.6, marginBottom: 10 }}>
         Pick up to 200 photos at once, one product per photo. Each photo is put on a white square; AI reads the pack and fills in the name, type and phone models. <strong>Check each one</strong>, set the price, then add.
       </div>
-      <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 14, marginBottom: 10 }}>
-        <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} /> Clean background (shot on plain light paper or table)</label>
-        <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} /> Fill in details with AI</label>
+      <div style={{ background: panel2, borderRadius: 12, padding: 12, marginBottom: 12 }}>
+        <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 8 }}>Photo look</div>
+        <div style={{ display: "flex", gap: "8px 16px", flexWrap: "wrap", fontSize: 14, marginBottom: 10 }}>
+          {[["clean", "White background (shot on plain light paper or table)"], ["crop", "Auto-crop to the product"], ["shadow", "Soft shadow"], ["enhance", "Auto-enhance (brighter, sharper)"]].map(([k, l]) => (
+            <label key={k} style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={!!fx[k]} onChange={(e) => setFx({ [k]: e.target.checked })} /> {l}</label>
+          ))}
+          <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} /> Fill in details with AI</label>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+          {[["bright", "Brightness"], ["contrast", "Contrast"], ["vivid", "Colour"]].map(([k, l]) => (
+            <label key={k} style={{ fontSize: 12.5, color: muted }}>{l} {fx[k] > 0 ? "+" : ""}{fx[k]}
+              <input type="range" min={-40} max={40} step={5} value={fx[k]} onChange={(e) => setFx({ [k]: +e.target.value })} aria-label={l} style={{ width: "100%" }} /></label>
+          ))}
+        </div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+          <button onClick={() => setFx(PHOTO_DEFAULTS)} style={btn("transparent", paper, { padding: "7px 12px", fontSize: 13 })}>Reset look</button>
+          {rows.some((r) => r.status === "ready") && <button onClick={redoAll} style={btn("transparent", brass, { padding: "7px 12px", fontSize: 13 })}>Apply this look to all photos below</button>}
+        </div>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 8, marginBottom: 12 }}>
         {[["price", "Price for all ($)"], ["compare", "Was price (optional)"], ["cost", "Cost each (optional)"], ["stock", "Stock each"]].map(([k, l]) => (
@@ -397,6 +478,8 @@ function FromPhotos({ onSave }) {
               <input value={r.price} onChange={(e) => upd(r.key, { price: e.target.value })} placeholder={def.price ? `$${def.price}` : "Price $"} inputMode="decimal" aria-label="Price" style={{ ...small, width: 90 }} />
               <input value={r.compare} onChange={(e) => upd(r.key, { compare: e.target.value })} placeholder={def.compare ? `Was $${def.compare}` : "Was $"} inputMode="decimal" aria-label="Was price" style={{ ...small, width: 90 }} />
               <input value={r.stock} onChange={(e) => upd(r.key, { stock: e.target.value })} placeholder={`Qty ${def.stock || 0}`} inputMode="numeric" aria-label="Stock" style={{ ...small, width: 80 }} />
+              <button title="Rotate the photo" disabled={r.status !== "ready"} onClick={() => { upd(r.key, { status: "working" }); work(r, { ai: false, rotate: ((r.rotate || 0) + 90) % 360 }); }} style={btn("transparent", paper, { padding: "8px 10px" })}>↻</button>
+              {r.preview && <a href={r.preview} download={`${(r.name || "product").replace(/[^\w-]+/g, "-").slice(0, 60)}.jpg`} title="Save this image (for eBay or Marketplace)" style={{ ...btn("transparent", paper, { padding: "8px 10px" }), textDecoration: "none" }}>⬇</a>}
               <button onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} style={btn("transparent", red, { padding: "8px 10px" })}>Remove</button>
             </div>
             {r.unsure && <div style={{ fontSize: 12.5, color: "#B45309" }}>⚠ Check: {r.unsure}</div>}
