@@ -118,11 +118,12 @@ export default function Products() {
       <div style={{ color: muted, fontSize: 14.5, marginBottom: 14 }}>{live.length} products · {live.filter((i) => i.showOnline !== false && i.qtyOnHand > 0).length} live in the online shop</div>
       {msg.text && <div role="status" style={{ padding: "11px 14px", borderRadius: 10, marginBottom: 14, fontSize: 14.5, background: msg.ok ? "#EEF5EC" : "#FBF1EF", color: msg.ok ? green : red, border: `1px solid ${msg.ok ? green : red}` }}>{msg.text}</div>}
       <div role="tablist" style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
-        {[["add", "➕ Quick add"], ["bulk", "📋 Bulk import"], ["list", `📦 All products (${live.length})`]].map(([k, l]) => (
+        {[["add", "➕ Quick add"], ["photos", "📸 From photos"], ["bulk", "📋 Bulk import"], ["list", `📦 All products (${live.length})`]].map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} style={btn(tab === k ? brass : "transparent", tab === k ? "#fff" : paper)}>{l}</button>
         ))}
       </div>
       {tab === "add" && <QuickAdd onSave={(rows) => persist([...rows, ...items], `${rows.length} product${rows.length === 1 ? "" : "s"} added and live in the online shop.`)} />}
+      {tab === "photos" && <FromPhotos onSave={(rows) => persist([...rows, ...items], `${rows.length} product${rows.length === 1 ? "" : "s"} added from photos.`)} />}
       {tab === "bulk" && <BulkImport onSave={(rows) => persist([...rows, ...items], `${rows.length} products imported.`)} />}
       {tab === "list" && <ProductList items={items} setItems={(n) => { setItems(n); setDirty(true); }} dirty={dirty} onSave={() => persist(items, "Changes saved.")} onSaveNow={(next, note) => persist(next, note)} />}
     </Shell>
@@ -268,6 +269,145 @@ function QuickAdd({ onSave }) {
       <button onClick={save} disabled={uploading} style={btn(brass, "#fff", { width: "100%", padding: 14, fontSize: 16 })}>
         {perModel && fits.length > 1 ? `Add ${fits.length} listings` : "Add product"}
       </button>
+    </Card>
+  );
+}
+
+// ---- From photos: pick many photos, each becomes a draft listing ----
+// The photo is centred on a white square (same look for every product). With
+// "Clean background", the plain light surface around the item (paper, table)
+// is turned white too: a flood fill from the edges, so the item itself is kept.
+// AI reads the pack and drafts name, category and models; staff check, price, add.
+function loadImage(file) {
+  return new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error("Not a photo we can read")); i.src = URL.createObjectURL(file); });
+}
+export function whitenEdges(data, w, h, tol = 60) {
+  // data: RGBA Uint8ClampedArray. Background colour = average of the border pixels.
+  let r = 0, g = 0, b = 0, n = 0;
+  const add = (i) => { r += data[i]; g += data[i + 1]; b += data[i + 2]; n++; };
+  for (let x = 0; x < w; x++) { add(x * 4); add(((h - 1) * w + x) * 4); }
+  for (let y = 0; y < h; y++) { add(y * w * 4); add((y * w + w - 1) * 4); }
+  r /= n; g /= n; b /= n;
+  if (r + g + b < 3 * 150) return 0; // dark or busy background: leave the photo alone
+  const seen = new Uint8Array(w * h); const stack = [];
+  const near = (p) => { const i = p * 4; return Math.abs(data[i] - r) + Math.abs(data[i + 1] - g) + Math.abs(data[i + 2] - b) < tol; };
+  for (let x = 0; x < w; x++) { stack.push(x, (h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { stack.push(y * w, y * w + w - 1); }
+  let changed = 0;
+  while (stack.length) {
+    const p = stack.pop(); if (seen[p]) continue; seen[p] = 1; if (!near(p)) continue;
+    const i = p * 4; data[i] = data[i + 1] = data[i + 2] = 255; changed++;
+    const x = p % w, y = (p - x) / w;
+    if (x > 0) stack.push(p - 1); if (x < w - 1) stack.push(p + 1); if (y > 0) stack.push(p - w); if (y < h - 1) stack.push(p + w);
+  }
+  return changed;
+}
+async function studioShot(file, { clean, size = 1000 }) {
+  const img = await loadImage(file);
+  const cv = document.createElement("canvas"); cv.width = cv.height = size; const ctx = cv.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, size, size);
+  const pad = size * 0.06, s = Math.min((size - 2 * pad) / img.width, (size - 2 * pad) / img.height);
+  const w = Math.round(img.width * s), h = Math.round(img.height * s), x = Math.round((size - w) / 2), y = Math.round((size - h) / 2);
+  if (clean) {
+    const t = document.createElement("canvas"); t.width = w; t.height = h; const tc = t.getContext("2d"); tc.drawImage(img, 0, 0, w, h);
+    const px = tc.getImageData(0, 0, w, h); whitenEdges(px.data, w, h); tc.putImageData(px, 0, 0); ctx.drawImage(t, x, y);
+  } else ctx.drawImage(img, x, y, w, h);
+  const small = document.createElement("canvas"); small.width = small.height = 640; small.getContext("2d").drawImage(cv, 0, 0, 640, 640);
+  return { full: cv.toDataURL("image/jpeg", 0.85), small: small.toDataURL("image/jpeg", 0.8) };
+}
+async function uploadDataUrl(dataUrl) {
+  if (!window.SHOP_API_BASE_URL || !window.shopAuth) return dataUrl;
+  const res = await fetch(`${window.SHOP_API_BASE_URL}/product-images`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${window.shopAuth.authToken()}` }, body: JSON.stringify({ dataUrl }) });
+  const body = await res.json(); if (!res.ok) throw new Error(body.error || "Upload failed"); return body.url;
+}
+async function aiDraft(small) {
+  if (!window.SHOP_API_BASE_URL || !window.shopAuth) return null;
+  const res = await fetch(`${window.SHOP_API_BASE_URL}/ai/product-from-photo`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${window.shopAuth.authToken()}` }, body: JSON.stringify({ image: small }) });
+  const body = await res.json().catch(() => ({})); if (!res.ok) throw new Error(body.error || "AI couldn't read this one"); return body.draft;
+}
+
+function FromPhotos({ onSave }) {
+  const [rows, setRows] = useState([]);
+  const [clean, setClean] = useState(true); const [useAi, setUseAi] = useState(true);
+  const [def, setDef] = useState({ price: "", compare: "", cost: "", stock: "1" });
+  const upd = (key, patch) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  async function work(r) {
+    try {
+      const shot = await studioShot(r.file, { clean });
+      upd(r.key, { preview: shot.full, status: "uploading" });
+      const [url, draft] = await Promise.all([uploadDataUrl(shot.full), useAi ? aiDraft(shot.small).catch((e) => ({ error: e.message })) : null]);
+      const d = draft && !draft.error ? draft : null;
+      upd(r.key, { imageUrl: url, status: "ready", aiError: draft && draft.error ? draft.error : "",
+        ...(d ? { name: d.colour && !d.name.toLowerCase().includes(d.colour.toLowerCase()) ? `${d.name} (${d.colour})` : d.name, category: d.category, fits: (d.fits || []).join(", "), description: d.description, unsure: d.unsure || "" } : {}) });
+    } catch (e) { upd(r.key, { status: "error", aiError: e.message || "Couldn't process this photo" }); }
+  }
+  async function pick(files) {
+    const list = [...files].filter((f) => /^image\//.test(f.type)).slice(0, 200);
+    const fresh = list.map((f, i) => ({ key: `${Date.now()}-${i}-${f.name}`, file: f, fileName: f.name, status: "waiting", name: f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").replace(/^IMG\s?\d+$/i, ""), category: "Cases & covers", fits: "", description: "", unsure: "", price: "", compare: "", cost: "", stock: "" }));
+    setRows((rs) => [...rs, ...fresh]);
+    let next = 0; const run = async () => { while (next < fresh.length) { const r = fresh[next++]; upd(r.key, { status: "working" }); await work(r); } };
+    await Promise.all([run(), run(), run()]);
+  }
+  const val = (r, k) => (r[k] !== "" && r[k] != null ? r[k] : def[k]);
+  const ready = rows.filter((r) => r.status === "ready" && r.name.trim() && parseFloat(val(r, "price")) > 0);
+  const busy = rows.filter((r) => ["waiting", "working", "uploading"].includes(r.status)).length;
+  function add() {
+    const now = new Date().toISOString();
+    const out = ready.map((r) => {
+      const fits = r.fits.split(/[,;]/).map((x) => x.trim()).filter(Boolean);
+      const price = parseFloat(val(r, "price")), compare = parseFloat(val(r, "compare"));
+      return { id: genId(), name: capFirst(r.name), category: r.category, sellPrice: price, cost: parseFloat(val(r, "cost")) || 0, qtyOnHand: parseInt(val(r, "stock"), 10) || 0,
+        imageUrl: r.imageUrl, compatibleWith: fits.join(", "), description: r.description.trim() || autoDescription(r.category, fits),
+        compareAtPrice: compare > price ? compare : undefined, showOnline: true, createdAt: now };
+    });
+    onSave(out); const done = new Set(ready.map((r) => r.key)); setRows((rs) => rs.filter((r) => !done.has(r.key)));
+  }
+  const small = { ...input, padding: "8px 9px", fontSize: 14 };
+  return (
+    <Card>
+      <div style={{ fontSize: 14.5, lineHeight: 1.6, marginBottom: 10 }}>
+        Pick up to 200 photos at once, one product per photo. Each photo is put on a white square; AI reads the pack and fills in the name, type and phone models. <strong>Check each one</strong>, set the price, then add.
+      </div>
+      <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 14, marginBottom: 10 }}>
+        <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} /> Clean background (shot on plain light paper or table)</label>
+        <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} /> Fill in details with AI</label>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 8, marginBottom: 12 }}>
+        {[["price", "Price for all ($)"], ["compare", "Was price (optional)"], ["cost", "Cost each (optional)"], ["stock", "Stock each"]].map(([k, l]) => (
+          <label key={k} style={{ fontSize: 12.5, color: muted }}>{l}<input value={def[k]} onChange={(e) => setDef({ ...def, [k]: e.target.value })} inputMode="decimal" aria-label={l} style={{ ...small, marginTop: 3 }} /></label>
+        ))}
+      </div>
+      <label style={{ ...btn(brass), display: "block", textAlign: "center", marginBottom: 12 }}>
+        📸 Choose photos
+        <input type="file" accept="image/*" multiple onChange={(e) => { pick(e.target.files); e.target.value = ""; }} style={{ display: "none" }} aria-label="Choose product photos" />
+      </label>
+      {rows.length > 0 && <div style={{ fontSize: 14, color: muted, marginBottom: 8 }}>{rows.length} photos · {busy ? `${busy} still working…` : "all done"} · {ready.length} ready to add</div>}
+      {rows.map((r) => (
+        <div key={r.key} data-testid="photo-row" style={{ display: "flex", gap: 10, padding: "10px 0", borderTop: `1px solid ${line}`, flexWrap: "wrap" }}>
+          <div style={{ width: 84, height: 84, borderRadius: 10, background: "#fff", border: `1px solid ${line}`, overflow: "hidden", flexShrink: 0, display: "grid", placeItems: "center", fontSize: 12, color: "#667" }}>
+            {r.preview ? <img src={r.preview} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : r.status === "error" ? "✕" : "…"}
+          </div>
+          <div style={{ flex: 1, minWidth: 220, display: "grid", gap: 6 }}>
+            <input value={r.name} onChange={(e) => upd(r.key, { name: e.target.value })} placeholder={r.status === "ready" ? "Product name" : "Reading photo…"} aria-label="Product name" style={small} />
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <select value={r.category} onChange={(e) => upd(r.key, { category: e.target.value })} aria-label="Category" style={{ ...small, flex: 1, minWidth: 130 }}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
+              <input value={r.fits} onChange={(e) => upd(r.key, { fits: e.target.value })} placeholder="Fits (e.g. iPhone 13, iPhone 13 Pro)" aria-label="Fits models" style={{ ...small, flex: 2, minWidth: 160 }} />
+            </div>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <input value={r.price} onChange={(e) => upd(r.key, { price: e.target.value })} placeholder={def.price ? `$${def.price}` : "Price $"} inputMode="decimal" aria-label="Price" style={{ ...small, width: 90 }} />
+              <input value={r.compare} onChange={(e) => upd(r.key, { compare: e.target.value })} placeholder={def.compare ? `Was $${def.compare}` : "Was $"} inputMode="decimal" aria-label="Was price" style={{ ...small, width: 90 }} />
+              <input value={r.stock} onChange={(e) => upd(r.key, { stock: e.target.value })} placeholder={`Qty ${def.stock || 0}`} inputMode="numeric" aria-label="Stock" style={{ ...small, width: 80 }} />
+              <button onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} style={btn("transparent", red, { padding: "8px 10px" })}>Remove</button>
+            </div>
+            {r.unsure && <div style={{ fontSize: 12.5, color: "#B45309" }}>⚠ Check: {r.unsure}</div>}
+            {r.aiError && <div style={{ fontSize: 12.5, color: red }}>{r.aiError}. Type the details by hand.</div>}
+          </div>
+        </div>
+      ))}
+      {rows.length > 0 && <button disabled={!ready.length || busy > 0} onClick={add} style={btn(ready.length && !busy ? brass : "#C9CED6", "#fff", { width: "100%", padding: 14, fontSize: 16, marginTop: 10 })}>
+        {busy ? "Wait for photos to finish…" : `Add ${ready.length} product${ready.length === 1 ? "" : "s"} to the shop`}
+      </button>}
+      {rows.length > ready.length && !busy && <div style={{ fontSize: 13, color: muted, marginTop: 6 }}>Rows without a name or price aren't added yet.</div>}
     </Card>
   );
 }

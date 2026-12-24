@@ -14,6 +14,18 @@ const REPAIR_TYPES = ["screen", "battery", "charge_port", "back_glass", "camera"
 const SCREENS = ["dashboard", "repairs", "my_day", "new_job", "visits", "parts", "register", "sell", "sales", "inventory", "accessories", "inspection", "till", "customers", "reports", "pricing", "team"];
 const EXPENSE_CATEGORIES = ["Rent", "Wages", "Utilities", "Supplies", "Marketing", "Insurance", "Other"];
 
+const PRODUCT_CATEGORIES = ["Cases & covers", "Screen protectors", "Chargers & cables", "Power banks", "Audio", "Watch bands", "DIY repair kits", "Other"];
+// One accessory listing drafted from a photo. Staff check every field before it is saved.
+const ProductDraft = z.object({
+  name: z.string().describe("Short shop title, e.g. 'Clear MagSafe case' or 'USB-C to Lightning cable 1m'. No model names here, no prices, no claims you can't see"),
+  category: z.enum(PRODUCT_CATEGORIES),
+  fits: z.array(z.string()).describe("Exact phone/device models printed on the pack or case, e.g. 'iPhone 13 Pro', 'Galaxy S22'. Empty if not readable"),
+  colour: z.string().nullable(),
+  brand: z.string().nullable().describe("Brand printed on the product or pack, if any"),
+  description: z.string().describe("One or two plain sentences for the online shop, only facts visible in the photo"),
+  unsure: z.string().nullable().describe("What a person should double-check, e.g. 'model text is blurry'; null if clear"),
+});
+
 const S = z.string().nullable();
 const Action = z.object({
   action: z.enum(["new_repair", "add_customer", "reminder", "expense", "find", "open", "none"]),
@@ -53,6 +65,24 @@ Actions:
 - open: go to a screen.
 - none: anything else, or when it's unclear; say what's missing in summary.
 Rules: fill only what was said or clearly implied; leave the rest null. Never invent phone numbers, emails or prices. Times are Sydney local; turn "kal 5 baje" / "tomorrow 5pm" into an ISO date-time. A brand can be inferred from the model (iPhone -> Apple, Galaxy -> Samsung, Pixel -> Google). repairType must be one of the listed ids. Write summary in the same language the staff member used.`;
+
+const PRODUCT_SYSTEM = `You list phone accessories for a small Sydney shop's online clearance sale, from one photo of the item (often in its retail pack).
+Rules: describe only what you can see. Read model names from the pack or case text exactly (e.g. "iPhone 12 / 12 Pro" means two models: iPhone 12 and iPhone 12 Pro). Never guess a model from the case shape alone; leave fits empty and say so in unsure. Never invent specs (wattage, cable length, MagSafe, drop rating) unless printed. Titles are short, Australian English, no ALL CAPS, no emoji.`;
+
+async function draftProduct(base64) {
+  const { zodOutputFormat } = require("@anthropic-ai/sdk/helpers/zod");
+  const res = await anthropic().messages.parse({
+    model: MODEL, max_tokens: 2000,
+    output_config: { effort: "low", format: zodOutputFormat(ProductDraft) },
+    system: PRODUCT_SYSTEM,
+    messages: [{ role: "user", content: [
+      { type: "image", source: { type: "base64", media_type: "image/jpeg", data: base64 } },
+      { type: "text", text: "Draft the listing for this item." },
+    ] }],
+  });
+  if (res.stop_reason === "refusal" || !res.parsed_output) throw new Error("no listing");
+  return res.parsed_output;
+}
 
 async function parseCommand(text, ctx) {
   const context = `Now: ${sydneyNow()} (Sydney). Team: ${ctx.team.join(", ") || "unknown"}. Screens: ${SCREENS.join(", ")}.`;
@@ -120,6 +150,18 @@ function register(app, { requireAuth, hasArea, makeLimiter, loadSharedList }) {
     } catch (e) { fail(res, e); }
   });
 
+  // Bulk listing from photos: its own, larger hourly allowance (a few hundred items in a sitting).
+  const photoLimit = makeLimiter(600, 60 * 60 * 1000);
+  app.post("/ai/product-from-photo", requireAuth, async (req, res) => {
+    if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: "Naming from photos needs ANTHROPIC_API_KEY on the server." });
+    if (!hasArea(req.user, "register")) return res.status(403).json({ error: "Your access doesn't include adding products." });
+    if (!photoLimit(req)) return res.status(429).json({ error: "Too many photos this hour. Try again later." });
+    const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String((req.body && req.body.image) || ""));
+    if (!m) return res.status(400).json({ error: "Send one JPEG photo." });
+    if (m[1].length > 1_500_000) return res.status(413).json({ error: "Photo too large." });
+    try { res.json({ ok: true, draft: await draftProduct(m[1]) }); } catch (e) { fail(res, e); }
+  });
+
   app.post("/ai/ask", requireAuth, async (req, res) => {
     if (!provider()) return res.status(503).json({ error: "The AI assistant needs ANTHROPIC_API_KEY (or GROQ_API_KEY) on the server." });
     if (!hasArea(req.user, "reports")) return res.status(403).json({ error: "Owner and managers only." });
@@ -146,4 +188,4 @@ function register(app, { requireAuth, hasArea, makeLimiter, loadSharedList }) {
   });
 }
 
-module.exports = { register, businessSummary, Action };
+module.exports = { register, businessSummary, Action, ProductDraft, PRODUCT_CATEGORIES };
